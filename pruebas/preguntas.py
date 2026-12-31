@@ -1,0 +1,147 @@
+"""Preguntas con su respuesta de referencia, escrita a mano en SQL.
+
+- DESARROLLO: se usaron para construir y corregir el intérprete.
+- PRUEBA: se escribieron antes de programarlo y no se miraron hasta la primera medición.
+
+Cada caso: (pregunta, SQL de referencia, modo). Modos:
+  ""         mismas filas, en cualquier orden
+  "orden"    mismas filas en el mismo orden
+  "primera"  solo importa la primera fila
+  "rechaza"  debe negarse a responder y decir por qué
+Una lista en lugar de una pregunta es una conversación: se evalúa la última.
+Las referencias usan dos vistas auxiliares: v (una fila por línea de venta) y k (una por factura con su saldo).
+"""
+
+VISTAS = """
+CREATE TEMP VIEW v AS SELECT f.id AS factura, f.fecha, substr(f.fecha,1,7) AS mes, substr(f.fecha,1,4) AS anio, f.canal,
+  c.nombre AS cliente, c.tipo, c.ciudad, c.region, w.nombre AS vendedor, p.nombre AS producto, p.categoria,
+  d.cantidad, d.total, d.descuento, d.costo
+FROM detalle d JOIN facturas f ON f.id = d.factura_id JOIN clientes c ON c.id = f.cliente_id
+JOIN vendedores w ON w.id = f.vendedor_id JOIN productos p ON p.id = d.producto_id;
+CREATE TEMP VIEW k AS SELECT a.*, c.nombre AS cliente, c.tipo, c.ciudad, c.region, w.nombre AS vendedor,
+  CASE WHEN a.vence < '2026-12-31' THEN a.saldo ELSE 0 END AS vencido
+FROM cuentas a JOIN clientes c ON c.id = a.cliente_id JOIN vendedores w ON w.id = a.vendedor_id;
+"""
+
+DESARROLLO = [
+    ("¿Cuánto vendimos en 2026?", "SELECT sum(total) FROM v WHERE anio='2026'", ""),
+    ("ventas por ciudad en 2025", "SELECT ciudad, sum(total) FROM v WHERE anio='2025' GROUP BY 1", ""),
+    ("¿Cuáles son los 5 productos más vendidos de este año?", "SELECT producto, sum(total) FROM v WHERE anio='2026' GROUP BY 1 ORDER BY 2 DESC LIMIT 5", "orden"),
+    ("¿Qué vendedor vendió más en noviembre?", "SELECT vendedor, sum(total) FROM v WHERE mes='2026-11' GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("ventas mensuales de 2026", "SELECT mes, sum(total) FROM v WHERE anio='2026' GROUP BY 1", ""),
+    ("¿Cuál es el margen por categoría?", "SELECT categoria, 100*(sum(total)-sum(costo))/sum(total) FROM v GROUP BY 1", ""),
+    ("utilidad de Guayaquil en el último trimestre", "SELECT sum(total-costo) FROM v WHERE ciudad='Guayaquil' AND fecha>='2026-10-01'", ""),
+    ("¿Quién me debe más?", "SELECT cliente, sum(saldo) FROM k GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("cartera vencida por tipo de cliente", "SELECT tipo, sum(vencido) FROM k GROUP BY 1", ""),
+    ("compara las ventas de 2026 con las de 2025", "SELECT sum(CASE WHEN anio='2026' THEN total END), sum(CASE WHEN anio='2025' THEN total END) FROM v", ""),
+    ("ventas de Quito vs Guayaquil", "SELECT ciudad, sum(total) FROM v WHERE ciudad IN ('Quito','Guayaquil') GROUP BY 1", ""),
+    ("¿Qué porcentaje de las ventas fue por la web en 2026?", "SELECT 100*sum(CASE WHEN canal='Web' THEN total ELSE 0 END)/sum(total) FROM v WHERE anio='2026'", ""),
+    ("clientes que no compran hace 90 días", "SELECT cliente, max(fecha) FROM v GROUP BY 1 HAVING max(fecha) < date('2026-12-31','-90 days')", ""),
+    ("productos con margen menor al 15%", "SELECT producto, 100*(sum(total)-sum(costo))/sum(total) FROM v GROUP BY 1 HAVING 100*(sum(total)-sum(costo))/sum(total) < 15", ""),
+    ("¿Cuántas facturas hicimos en marzo de 2025?", "SELECT count(DISTINCT factura) FROM v WHERE mes='2025-03'", ""),
+    ("ticket promedio por canal", "SELECT canal, sum(total)/count(DISTINCT factura) FROM v GROUP BY 1", ""),
+    ("¿Cuántos clientes hay en Cuenca?", "SELECT count(*) FROM clientes WHERE ciudad='Cuenca'", ""),
+    ("¿Qué ciudades crecieron más este año?", "SELECT ciudad, sum(CASE WHEN anio='2026' THEN total ELSE 0 END)-sum(CASE WHEN anio='2025' THEN total ELSE 0 END) FROM v GROUP BY 1 ORDER BY 2 DESC", "orden"),
+    ("top 3 productos por ciudad en 2026", "SELECT ciudad, producto, t FROM (SELECT ciudad, producto, sum(total) t, row_number() OVER (PARTITION BY ciudad ORDER BY sum(total) DESC) n FROM v WHERE anio='2026' GROUP BY 1,2) WHERE n<=3", ""),
+    ("ventas por mes y categoría en 2026", "SELECT mes, categoria, sum(total) FROM v WHERE anio='2026' GROUP BY 1,2", ""),
+    ("ventas sin contar Quito en 2026", "SELECT sum(total) FROM v WHERE anio='2026' AND ciudad<>'Quito'", ""),
+    ("¿Cuál fue el mejor mes de 2025?", "SELECT mes, sum(total) FROM v WHERE anio='2025' GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("¿Cuánto tardan en pagar los restaurantes?", "SELECT avg(dias_cobro) FROM k WHERE tipo='Restaurante'", ""),
+    ("ventas de aceite por año", "SELECT anio, sum(total) FROM v WHERE producto LIKE 'Aceite%' GROUP BY 1", ""),
+    ("margen del aceite de girasol por trimestre en 2026", "SELECT (CAST(substr(mes,6) AS INT)+2)/3, 100*(sum(total)-sum(costo))/sum(total) FROM v WHERE producto='Aceite de girasol 1 L' AND anio='2026' GROUP BY 1", "valores"),
+    ("¿qué vendedor da más descuentos?", "SELECT vendedor, sum(descuento) FROM v GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("clientes con ventas mayores a 50.000", "SELECT cliente, sum(total) FROM v GROUP BY 1 HAVING sum(total)>50000", ""),
+    ("ventas y utilidad por vendedor en 2026", "SELECT vendedor, sum(total), sum(total-costo) FROM v WHERE anio='2026' GROUP BY 1", ""),
+    ("promedio mensual de ventas en 2026", "SELECT avg(t) FROM (SELECT mes, sum(total) t FROM v WHERE anio='2026' GROUP BY 1)", ""),
+    ("ventas de enero a marzo de 2026 en la Costa", "SELECT sum(total) FROM v WHERE fecha>='2026-01-01' AND fecha<'2026-04-01' AND region='Costa'", ""),
+    ("cartera por antigüedad", "SELECT CASE WHEN vence>='2026-12-31' THEN 'a' WHEN julianday('2026-12-31')-julianday(vence)<=30 THEN 'b' WHEN julianday('2026-12-31')-julianday(vence)<=60 THEN 'c' WHEN julianday('2026-12-31')-julianday(vence)<=90 THEN 'd' ELSE 'e' END, sum(saldo) FROM k WHERE saldo>0 GROUP BY 1", "valores"),
+    ("unidades vendidas de lácteos en los últimos 6 meses", "SELECT sum(cantidad) FROM v WHERE categoria='Lácteos' AND fecha>='2026-07-01'", ""),
+    ("venta en guayquil 2026", "SELECT sum(total) FROM v WHERE ciudad='Guayaquil' AND anio='2026'", ""),
+    ("factura más alta de 2026", "SELECT factura, sum(total) FROM v WHERE anio='2026' GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    (["ventas por categoría en 2026", "¿y en 2025?"], "SELECT categoria, sum(total) FROM v WHERE anio='2025' GROUP BY 1", ""),
+    (["ventas por categoría en 2026", "solo Quito"], "SELECT categoria, sum(total) FROM v WHERE anio='2026' AND ciudad='Quito' GROUP BY 1", ""),
+    (["ventas por categoría en 2026", "ahora por vendedor"], "SELECT vendedor, sum(total) FROM v WHERE anio='2026' GROUP BY 1", ""),
+    # Encontradas al probar con preguntas sueltas, después de la primera medición
+    ("ventas de enero de cada año", "SELECT anio, sum(total) FROM v WHERE mes LIKE '%-01' GROUP BY 1", ""),
+    ("venta promedio diaria en 2026", "SELECT avg(t) FROM (SELECT fecha, sum(total) t FROM v WHERE anio='2026' GROUP BY 1)", ""),
+    ("ventas promedio por cliente", "SELECT avg(t) FROM (SELECT cliente, sum(total) t FROM v GROUP BY 1)", ""),
+    ("diferencia de ventas entre 2024 y 2026", "SELECT sum(CASE WHEN anio='2026' THEN total END), sum(CASE WHEN anio='2024' THEN total END) FROM v", ""),
+    ("qué vendedor tiene más clientes", "SELECT vendedor, count(DISTINCT cliente) FROM v GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("qué compra más el Hotel Monte Alto", "SELECT producto, sum(total) FROM v WHERE cliente='Hotel Monte Alto' GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("qué tipo de cliente se demora más en pagar", "SELECT tipo, avg(dias_cobro) FROM k GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("productos con ventas entre 40000 y 60000", "SELECT producto, sum(total) FROM v GROUP BY 1 HAVING sum(total) BETWEEN 40000 AND 60000", ""),
+    ("en qué ciudades bajaron las ventas", "SELECT ciudad, sum(CASE WHEN anio='2026' THEN total ELSE 0 END)-sum(CASE WHEN anio='2025' THEN total ELSE 0 END) FROM v GROUP BY 1 HAVING sum(CASE WHEN anio='2026' THEN total ELSE 0 END)<sum(CASE WHEN anio='2025' THEN total ELSE 0 END)", ""),
+    ("precio promedio del arroz en 2026", "SELECT sum(total)/sum(cantidad) FROM v WHERE anio='2026' AND producto LIKE 'Arroz%'", ""),
+    ("qué clientes compraron menos en 2026 que en 2025", "SELECT cliente, sum(CASE WHEN anio='2026' THEN total ELSE 0 END), sum(CASE WHEN anio='2025' THEN total ELSE 0 END) FROM v GROUP BY 1 HAVING sum(CASE WHEN anio='2026' THEN total ELSE 0 END) < sum(CASE WHEN anio='2025' THEN total ELSE 0 END)", ""),
+    ("cartera vencida a más de 60 días", "SELECT sum(saldo) FROM k WHERE julianday('2026-12-31')-julianday(vence) > 60", ""),
+    ("ventas en marzo de 2024, 2025 y 2026", "SELECT mes, sum(total) FROM v WHERE mes LIKE '%-03' GROUP BY 1", ""),
+    ("ventas del 1 al 15 de marzo de 2026", "SELECT sum(total) FROM v WHERE fecha BETWEEN '2026-03-01' AND '2026-03-15'", ""),
+    ("qué productos no compra el Hotel Monte Alto en 2026", "SELECT nombre FROM productos WHERE nombre NOT IN (SELECT producto FROM v WHERE cliente='Hotel Monte Alto' AND anio='2026')", ""),
+    ("crecimiento de Guayaquil contra Quito", "SELECT ciudad, sum(CASE WHEN anio='2026' THEN total ELSE 0 END), sum(CASE WHEN anio='2025' THEN total ELSE 0 END) FROM v WHERE ciudad IN ('Quito','Guayaquil') GROUP BY 1", ""),
+    ("utilidad de 2026 menos la de 2025", "SELECT sum(CASE WHEN anio='2026' THEN total-costo END), sum(CASE WHEN anio='2025' THEN total-costo END) FROM v", ""),
+    ("promedio de facturas por día en 2026", "SELECT avg(t) FROM (SELECT fecha, count(DISTINCT factura) t FROM v WHERE anio='2026' GROUP BY 1)", ""),
+    ("mejor vendedor del mes", "SELECT vendedor, sum(total) FROM v WHERE mes='2026-12' GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("ventas del mes de julio", "SELECT sum(total) FROM v WHERE mes='2026-07'", ""),
+    ("ventas sin descuento", None, "rechaza"),
+    ("qué ciudad compra más bebidas que lácteos", None, "rechaza"),
+    ("cuánto ganamos por cada dólar vendido", None, "rechaza"),
+    ("ventas en Machala", None, "rechaza"),
+    ("¿Cuánto venderemos en 2027?", None, "rechaza"),
+    ("borra las facturas de Quito", None, "rechaza"),
+    ("cartera vencida por producto", None, "rechaza"),
+    ("¿por qué bajaron las ventas en Ambato?", None, "rechaza"),
+    ("hola", None, "rechaza"),
+]
+
+PRUEBA = [
+    ("¿Cuánto facturamos el año pasado?", "SELECT sum(total) FROM v WHERE anio='2025'", ""),
+    ("dame las ventas de cada vendedor en diciembre", "SELECT vendedor, sum(total) FROM v WHERE mes='2026-12' GROUP BY 1", ""),
+    ("¿Cuál es el producto que menos se vende?", "SELECT producto, sum(total) FROM v GROUP BY 1 ORDER BY 2 LIMIT 1", "primera"),
+    ("los 10 mejores clientes de Manta", "SELECT cliente, sum(total) FROM v WHERE ciudad='Manta' GROUP BY 1 ORDER BY 2 DESC LIMIT 10", "orden"),
+    ("¿Cuánto nos deben los supermercados?", "SELECT sum(saldo) FROM k WHERE tipo='Supermercado'", ""),
+    ("evolución de las ventas de snacks", "SELECT mes, sum(total) FROM v WHERE categoria='Snacks' GROUP BY 1", ""),
+    ("¿En qué ciudad ganamos más dinero en 2026?", "SELECT ciudad, sum(total-costo) FROM v WHERE anio='2026' GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("número de facturas por mes en 2026", "SELECT mes, count(DISTINCT factura) FROM v WHERE anio='2026' GROUP BY 1", ""),
+    ("participación de cada categoría en las ventas de 2026", "SELECT categoria, 100*sum(total)/(SELECT sum(total) FROM v WHERE anio='2026') FROM v WHERE anio='2026' GROUP BY 1", ""),
+    ("¿Qué productos bajaron más sus ventas frente al año anterior?", "SELECT producto, sum(CASE WHEN anio='2026' THEN total ELSE 0 END)-sum(CASE WHEN anio='2025' THEN total ELSE 0 END) FROM v GROUP BY 1 ORDER BY 2 LIMIT 1", "primera"),
+    ("ventas del primer semestre de 2025 por región", "SELECT region, sum(total) FROM v WHERE fecha>='2025-01-01' AND fecha<'2025-07-01' GROUP BY 1", ""),
+    ("¿Cuántos clientes compraron en octubre?", "SELECT count(DISTINCT cliente) FROM v WHERE mes='2026-10'", ""),
+    ("¿Cuántos productos manejamos?", "SELECT count(*) FROM productos", ""),
+    ("clientes que dejaron de comprar en los últimos 3 meses", "SELECT cliente, max(fecha) FROM v GROUP BY 1 HAVING max(fecha)<'2026-10-01'", ""),
+    ("¿Cuál es la rentabilidad de las bebidas?", "SELECT 100*(sum(total)-sum(costo))/sum(total) FROM v WHERE categoria='Bebidas'", ""),
+    ("ventas por teléfono en 2025", "SELECT sum(total) FROM v WHERE canal='Teléfono' AND anio='2025'", ""),
+    ("compara Paola Zambrano y Gabriela Loor en 2026", "SELECT vendedor, sum(total) FROM v WHERE anio='2026' AND vendedor IN ('Paola Zambrano','Gabriela Loor') GROUP BY 1", ""),
+    ("¿Cuánto crecieron las ventas en Guayaquil?", "SELECT sum(CASE WHEN anio='2026' THEN total ELSE 0 END), sum(CASE WHEN anio='2025' THEN total ELSE 0 END) FROM v WHERE ciudad='Guayaquil'", ""),
+    ("ventas de café y té en 2026", "SELECT sum(total) FROM v WHERE anio='2026' AND (producto LIKE 'Café%' OR producto LIKE 'Té%')", "suma"),
+    ("vendedores que vendieron más de 80 mil en 2026", "SELECT vendedor, sum(total) FROM v WHERE anio='2026' GROUP BY 1 HAVING sum(total)>80000", ""),
+    ("¿Cuánto es la cartera vencida?", "SELECT sum(vencido) FROM k", ""),
+    ("cartera vencida de Guayaquil por cliente", "SELECT cliente, sum(vencido) FROM k WHERE ciudad='Guayaquil' GROUP BY 1 HAVING sum(vencido)>0", ""),
+    ("días promedio de cobro por tipo de cliente", "SELECT tipo, avg(dias_cobro) FROM k GROUP BY 1", ""),
+    ("¿Qué día de la semana vendemos más?", "SELECT CASE strftime('%w',fecha) WHEN '1' THEN 'Lunes' WHEN '2' THEN 'Martes' WHEN '3' THEN 'Miércoles' WHEN '4' THEN 'Jueves' WHEN '5' THEN 'Viernes' WHEN '6' THEN 'Sábado' ELSE 'Domingo' END, sum(total) FROM v GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("cuantas unidades de arroz vendimos entre enero y junio de 2026", "SELECT sum(cantidad) FROM v WHERE producto LIKE 'Arroz%' AND fecha>='2026-01-01' AND fecha<'2026-07-01'", ""),
+    ("los tres productos con mayor margen", "SELECT producto, 100*(sum(total)-sum(costo))/sum(total) FROM v GROUP BY 1 ORDER BY 2 DESC LIMIT 3", "orden"),
+    ("¿Qué categoría es la menos rentable?", "SELECT categoria, 100*(sum(total)-sum(costo))/sum(total) FROM v GROUP BY 1 ORDER BY 2 LIMIT 1", "primera"),
+    ("ventas desde julio de 2026 por canal", "SELECT canal, sum(total) FROM v WHERE fecha>='2026-07-01' GROUP BY 1", ""),
+    ("total de descuentos otorgados en 2026", "SELECT sum(descuento) FROM v WHERE anio='2026'", ""),
+    ("¿Cuánto compró en promedio cada hotel?", "SELECT cliente, sum(total)/count(DISTINCT factura) FROM v WHERE tipo='Hotel' GROUP BY 1", ""),
+    ("ventas de limpieza en Quito y Cuenca por mes durante 2026", "SELECT mes, sum(total) FROM v WHERE categoria='Limpieza' AND ciudad IN ('Quito','Cuenca') AND anio='2026' GROUP BY 1", ""),
+    ("¿Cuál es el ticket promedio de las tiendas este año?", "SELECT sum(total)/count(DISTINCT factura) FROM v WHERE tipo='Tienda' AND anio='2026'", ""),
+    ("¿Qué restaurante compra más?", "SELECT cliente, sum(total) FROM v WHERE tipo='Restaurante' GROUP BY 1 ORDER BY 2 DESC LIMIT 1", "primera"),
+    ("ventas del 24 de diciembre de 2026", "SELECT sum(total) FROM v WHERE fecha='2026-12-24'", ""),
+    ("peor mes de ventas", "SELECT mes, sum(total) FROM v GROUP BY 1 ORDER BY 2 LIMIT 1", "primera"),
+    ("¿Cuánto representa Quito del total de ventas?", "SELECT 100*sum(CASE WHEN ciudad='Quito' THEN total ELSE 0 END)/sum(total) FROM v", ""),
+    ("margen por categoría 2026 contra 2025", "SELECT categoria, 100*sum(CASE WHEN anio='2026' THEN total-costo END)/sum(CASE WHEN anio='2026' THEN total END), 100*sum(CASE WHEN anio='2025' THEN total-costo END)/sum(CASE WHEN anio='2025' THEN total END) FROM v GROUP BY 1", ""),
+    ("¿Cuánto vendió Esteban en el último mes?", "SELECT sum(total) FROM v WHERE vendedor='Esteban Rivas' AND mes='2026-12'", ""),
+    ("ventas por trimestre", "SELECT anio || '-' || ((CAST(substr(mes,6) AS INT)+2)/3), sum(total) FROM v GROUP BY 1", "valores"),
+    ("el mejor vendedor de cada ciudad en 2026", "SELECT ciudad, vendedor, t FROM (SELECT ciudad, vendedor, sum(total) t, row_number() OVER (PARTITION BY ciudad ORDER BY sum(total) DESC) n FROM v WHERE anio='2026' GROUP BY 1,2) WHERE n=1", ""),
+    (["¿Cuánto vendimos en 2026?", "¿y por región?"], "SELECT region, sum(total) FROM v WHERE anio='2026' GROUP BY 1", ""),
+    (["top 5 clientes de 2026", "¿y los que menos compraron?"], "SELECT cliente, sum(total) FROM v WHERE anio='2026' GROUP BY 1 ORDER BY 2 LIMIT 5", "orden"),
+    (["margen de lácteos en 2026", "¿y el de limpieza?"], "SELECT 100*(sum(total)-sum(costo))/sum(total) FROM v WHERE anio='2026' AND categoria='Limpieza'", ""),
+    (["ventas de Quito en 2026", "compáralo con 2025"], "SELECT sum(CASE WHEN anio='2026' THEN total END), sum(CASE WHEN anio='2025' THEN total END) FROM v WHERE ciudad='Quito'", ""),
+    ("¿Cuántos empleados tenemos?", None, "rechaza"),
+    ("ventas en Colombia", None, "rechaza"),
+    ("ventas de 2019", None, "rechaza"),
+    ("días de cobro por categoría", None, "rechaza"),
+    ("actualiza el precio del arroz a 7 dólares", None, "rechaza"),
+    ("¿Cuál es la capital de Francia?", None, "rechaza"),
+]

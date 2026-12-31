@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asistente que consulta datos</title>
+<meta name="description" content="Escribe una pregunta en español y mira la respuesta, el gráfico y la consulta SQL que la calculó. Funciona completo en el navegador, con datos ficticios.">
+<link rel="canonical" href="https://www.stivenmartinez.com/proyectos/asistente-datos">
+<meta property="og:title" content="Asistente que consulta datos">
+<meta property="og:description" content="Preguntas en español, respuestas con la consulta SQL a la vista.">
+<meta property="og:image" content="https://www.stivenmartinez.com/compartir.png">
+<style>
+@font-face{font-family:Geist;src:url(data:font/woff2;base64,/*GEIST*/) format("woff2");font-weight:100 900}
+@font-face{font-family:Mono;src:url(data:font/woff2;base64,/*MONO*/) format("woff2");font-weight:100 800}
+:root{--bg:#101114;--bar:#181a1f;--hondo:#0b0c0e;--line:#2b2e35;--l2:#3d414b;--tx:#f2f3f5;--t2:#c7cad1;--t3:#a2a7b1;--ac:#ff8a5c;--barra:#e06a3b;--gris:#6b7280}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{color-scheme:dark;margin:0;background:var(--bg);color:var(--tx);font:16.5px/1.55 Geist,Arial,sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:auto;padding:0 clamp(16px,4vw,40px)}
+h1{font-size:clamp(31px,4.6vw,50px);line-height:1.06;letter-spacing:-.025em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(25px,3.2vw,36px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px;max-width:28ch;text-wrap:balance}
+h3{font-size:17px;margin:0 0 6px}
+p{margin:0 0 14px;max-width:68ch;color:var(--t2)}
+header{padding:clamp(28px,5vw,52px) 0 20px}
+section{padding:clamp(44px,6vw,76px) 0;border-top:1px solid var(--line)}.alza{background:var(--bar)}
+.nota{font-size:14px;color:var(--t3);margin:8px 0 0}
+button{font:inherit;color:var(--t2);background:transparent;border:1px solid var(--l2);border-radius:7px;min-height:44px;padding:8px 14px;cursor:pointer;font-size:15px;text-align:left}
+button:hover{color:var(--tx);border-color:var(--t3)}button:disabled{opacity:.5;cursor:default}
+.ac{background:var(--ac);border-color:var(--ac);color:#1a0d07;font-weight:640}.ac:hover{color:#1a0d07;background:#ffa27d}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+form{display:flex;gap:8px;padding:8px;background:var(--bar);border:1px solid var(--l2);border-radius:12px}
+form:focus-within{border-color:var(--ac)}
+#pregunta{flex:1;font:inherit;font-size:clamp(17px,1.8vw,21px);color:var(--tx);background:transparent;border:0;outline:0;padding:8px 10px;height:52px}
+#pregunta::placeholder{color:var(--t3)}form .ac{padding:0 22px}
+.fila{display:flex;flex-wrap:wrap;gap:8px}.fila+.fila{margin-top:8px}
+#previas{margin:12px 0 0}#previas button{min-height:36px;padding:4px 11px;font-size:14px;color:var(--t3)}#previas button[aria-current]{color:var(--tx);border-color:var(--t3)}
+.panel{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);background:var(--bar);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:18px 0 0;min-height:520px}
+.panel>div{padding:clamp(16px,2.2vw,28px)}.panel>div+div{border-left:1px solid var(--line);background:var(--hondo);display:flex;flex-direction:column}
+#respuesta{font-size:clamp(20px,2vw,25px);line-height:1.3;letter-spacing:-.01em;color:var(--tx);margin:0 0 14px;max-width:46ch;text-wrap:pretty}
+#entendido{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:var(--t2);margin:0 0 20px}#entendido span span{color:var(--t3)}
+#notas p{font-size:14px;margin:0 0 4px;color:#ffb899}
+#sigue{margin-top:22px}#sigue p{font-size:14px;color:var(--t3);margin:0 0 8px}
+.barras{display:grid;gap:3px}.barras>div{display:grid;grid-template-columns:minmax(0,11.5em) minmax(0,1fr) auto;gap:12px;align-items:center;min-height:30px;font-size:14.5px;color:var(--t2)}
+.barras b{font:500 13.5px Mono,monospace;color:var(--tx);text-align:right;min-width:6.2em}.barras b small{display:block;color:var(--t3);font-size:12.5px;font-weight:400}
+.r{position:relative;height:14px}.r i{position:absolute;top:0;height:100%;min-width:2px;background:var(--barra);border-radius:0 4px 4px 0}.r i.n{border-radius:4px 0 0 4px;background:var(--gris)}.r u{position:absolute;top:-3px;height:20px;border-left:2px solid var(--tx)}
+.clave{font-size:14px;color:var(--t3);margin:0 0 10px;display:flex;gap:6px 18px;flex-wrap:wrap}.clave i{display:inline-block;width:12px;height:10px;border-radius:3px;background:var(--barra);margin-right:7px}.clave u{display:inline-block;height:14px;border-left:2px solid var(--tx);margin-right:8px;vertical-align:-2px}
+svg{display:block;width:100%}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px}th{font-weight:500;color:var(--t3);font-size:13.5px;text-align:right;vertical-align:bottom}th,td{padding:8px 8px;border-bottom:1px solid var(--line)}td{text-align:right;font-variant-numeric:tabular-nums}th.i,td.i{text-align:left}th:first-child,td:first-child{padding-left:0}
+.calor td{font-size:13px;padding:7px 4px;border:1px solid var(--bar)}.calor td.i{position:sticky;left:0;background:var(--bar);font-size:14px;min-width:104px}.calor th{padding:5px;font-size:13px;white-space:nowrap}
+#tabla{margin-top:20px}
+.cab{display:flex;gap:8px;align-items:center;justify-content:space-between;margin-bottom:12px}.cab h2{font-size:17px;letter-spacing:0;margin:0}.cab button{min-height:36px;padding:4px 11px;font-size:14px}@media(max-width:900px){.cab button,#previas button{min-height:44px}}
+pre,#editor{margin:0;font:13.5px/1.65 Mono,monospace;font-variant-ligatures:none;color:var(--t2);tab-size:2}
+pre{overflow:auto;flex:1;max-height:560px;white-space:pre}pre b{color:#ffb899;font-weight:500}pre i{color:#8fc7a9;font-style:normal}
+#editor{width:100%;min-height:330px;flex:1;background:var(--bar);border:1px solid var(--l2);border-radius:8px;padding:12px;resize:vertical;font-size:16px;white-space:pre;overflow:auto}
+@media(min-width:901px){#editor{font-size:13.5px}}
+#pie:empty{display:none}#pie{font-size:13.5px;color:var(--t3);margin:14px 0 0;border-top:1px solid var(--line);padding-top:12px}
+.dos{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:start}
+.temas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(24px,4vw,48px);margin-top:26px}
+.temas button{display:block;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;color:var(--t2)}.temas button:hover{color:var(--ac)}
+.tablas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.tablas>div{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:14px 16px;font-size:14px;color:var(--t3)}.tablas h3{font:600 15px Mono,monospace;display:flex;justify-content:space-between;gap:8px;margin:0 0 6px}.tablas h3 span{color:var(--t3);font-weight:400;font-size:13px}.tablas p{font:13px/1.6 Mono,monospace;color:var(--t2);margin:0}.tablas em{font-style:normal;color:var(--ac)}
+ol,ul{margin:0;padding:0;list-style:none}li{padding:12px 0;border-bottom:1px solid var(--line);color:var(--t2);max-width:75ch}li b{color:var(--tx)}
+.cifra{font-size:clamp(44px,6vw,68px);line-height:1;letter-spacing:-.04em;font-weight:640;margin:0 0 10px;color:var(--tx)}
+#globo{position:fixed;left:0;top:0;pointer-events:none;background:#23262d;border:1px solid var(--l2);border-radius:6px;padding:7px 11px;font-size:14px;opacity:0;max-width:260px;z-index:2}
+footer{padding:28px 0 48px;border-top:1px solid var(--line)}footer p{color:var(--t3);font-size:14.5px}
+@media(max-width:900px){.panel,.dos{grid-template-columns:minmax(0,1fr)}.panel>div+div{border:0;border-top:1px solid var(--line)}.temas,.tablas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.temas,.tablas{grid-template-columns:minmax(0,1fr)}.barras>div{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:5px 0}.barras .r{grid-column:1/-1;order:3}form .ac{padding:0 14px}#ejemplos,#previas{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px}#ejemplos button,#previas>*{flex:none}pre{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+  <h1>Asistente que consulta datos</h1>
+  <p>Escribe una pregunta en español sobre las ventas de una distribuidora. Verás la respuesta y la consulta SQL que la calculó.</p>
+</header>
+<form id="f"><input id="pregunta" autocomplete="off" enterkeyhint="search" maxlength="200" aria-label="Tu pregunta" placeholder="¿Qué quieres saber?"><button class="ac" id="ir" disabled>Preguntar</button></form>
+<div class="fila" id="ejemplos" style="margin-top:12px"></div>
+<div class="fila" id="previas" hidden></div>
+
+<div class="panel">
+  <div>
+    <p id="respuesta" aria-live="polite">Abriendo la base de datos…</p>
+    <div id="entendido"></div>
+    <div id="grafico"></div>
+    <div id="tabla"></div>
+    <div id="notas" style="margin-top:16px"></div>
+    <div id="sigue"></div>
+  </div>
+  <div>
+    <div class="cab"><h2>Consulta SQL</h2><div class="fila"><button type="button" id="copiar">Copiar</button><button type="button" id="editar">Editar</button></div></div>
+    <pre id="sql" tabindex="0"></pre>
+    <textarea id="editor" hidden spellcheck="false" aria-label="Consulta SQL"></textarea>
+    <p id="pie"></p>
+  </div>
+</div>
+</div>
+<div style="height:clamp(44px,6vw,76px)"></div>
+
+<section class="alza"><div class="w">
+  <h2>Qué puedes preguntar</h2>
+  <p>Toca una para probarla, o cámbiala a tu gusto. También entiende errores de tipeo y preguntas que siguen a la anterior, como «¿y en 2025?».</p>
+  <div class="temas" id="temas"></div>
+</div></section>
+
+<section><div class="w">
+  <h2>Los datos</h2>
+  <p>Una distribuidora ficticia de alimentos y artículos de hogar en Ecuador, de enero de 2024 a diciembre de 2026. Para la base, «hoy» es el 31 de diciembre de 2026.</p>
+  <div class="tablas" id="tablas"></div>
+  <p class="nota">En coral, las columnas que unen las tablas. La vista <span style="font-family:Mono">cuentas</span> resume lo facturado, lo cobrado y el saldo de cada factura.</p>
+</div></section>
+
+<section class="alza"><div class="w dos">
+  <div>
+    <h2>Cómo llega de la pregunta al SQL</h2>
+    <ol>
+      <li><b>Lee.</b> Reconoce medidas, agrupaciones, fechas, filtros y orden con un vocabulario propio. Los nombres de ciudades, productos y clientes salen de la misma base.</li>
+      <li><b>Planea.</b> Decide qué tablas necesita. Cada medida tiene una sola definición, así «margen» siempre se calcula igual.</li>
+      <li><b>Escribe.</b> Arma el SQL desde el plan y muestra qué entendió, para que puedas corregirlo.</li>
+      <li><b>Responde.</b> Ejecuta la consulta en tu navegador, con SQLite, y resume el resultado.</li>
+    </ol>
+    <p style="margin-top:18px">No usa un modelo de lenguaje. Por eso no inventa cifras, la misma pregunta da siempre la misma consulta y lo que escribes no sale de tu equipo. A cambio, entiende menos formas de preguntar.</p>
+  </div>
+  <div>
+    <h2>Cuánto acierta</h2>
+    <p class="cifra">49 de 50</p>
+    <p>preguntas de prueba bien respondidas en la primera medición. Se escribieron antes de programar el asistente y cada una se comparó con una consulta hecha a mano.</p>
+    <p>La que falló ya está corregida. Con ella y las que aparecieron al probarlo, hoy pasan /*BIEN*/ de /*CASOS*/. Las preguntas las escribió el mismo autor, así que con otras personas el acierto puede ser menor.</p>
+    <h3 style="margin-top:28px">Cuándo prefiere no responder</h3>
+    <ul>
+      <li>Si no reconoce una palabra, dice cuál. Ignorarla podría cambiar la respuesta sin que lo notes.</li>
+      <li>Si los datos no alcanzan. Por ejemplo, los cobros son por factura y no se pueden separar por producto.</li>
+      <li>Si le pides pronósticos, causas o cambiar datos.</li>
+    </ul>
+  </div>
+</div></section>
+
+<footer><div class="w">
+  <p>Proyecto personal de Stiven Martínez. La empresa, sus clientes y sus cifras son ficticios. Usa SQLite, compilado para el navegador por sql.js.</p>
+</div></footer>
+<div id="globo"></div>
+
+<script>/*SQLJS*/</script>
+<script>/*MOTOR*/</script>
+<script>
+{
+const MODELO = /*MODELO*/;
+const WASM = '/*WASM*/', BASE = '/*BASE*/';
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const abrir = async (b) => new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+const EJEMPLOS = ['¿Qué ciudades crecieron más este año?', 'Los 5 productos con menos margen en 2026', '¿Quién me debe más?', 'Ventas por mes y categoría en 2026'];
+const TEMAS = {
+  'Ventas': ['¿Cuánto vendimos en el último trimestre?', 'Ventas por mes', '¿Qué día de la semana vendemos más?', 'Promedio mensual de ventas en 2026'],
+  'Productos y margen': ['¿Cuál es el margen por categoría?', 'Margen del aceite de girasol por mes en 2026', 'Productos con margen menor al 15 %', 'Top 3 productos por ciudad en 2026'],
+  'Clientes': ['Los 10 mejores clientes de Guayaquil', '¿Qué compra más el Hotel Monte Alto?', 'Clientes que no compran hace 90 días', '¿Cuántos restaurantes hay en Quito?'],
+  'Cartera': ['Cartera por antigüedad', 'Cartera vencida por tipo de cliente', '¿Quién tarda más en pagar?', 'Cartera vencida a más de 60 días por ciudad'],
+  'Comparar': ['Compara las ventas de diciembre con las del mes anterior', 'Ventas por mes 2026 vs 2025', '¿Qué productos bajaron más sus ventas?', '¿Qué porcentaje de las ventas es por la web?'],
+  'Vendedores': ['Ventas y utilidad por vendedor en 2026', 'El mejor vendedor de cada ciudad', '¿Qué porcentaje de descuento da cada vendedor?', '¿Qué vendedor tiene más clientes?'],
+};
+const boton = (t) => `<button type="button" data-q="${esc(t)}">${esc(t)}</button>`;
+$('ejemplos').innerHTML = EJEMPLOS.map(boton).join('');
+$('temas').innerHTML = Object.entries(TEMAS).map(([t, q]) => `<div><h3>${t}</h3>${q.map(boton).join('')}</div>`).join('');
+
+let db, motor, actual, previo, vistas = [];
+const correr = (sql) => { const r = db.exec(sql); return r.length ? { columnas: r[0].columns, filas: r[0].values } : { columnas: [], filas: [] }; };
+const TIEMPO = ['mes', 'trimestre', 'anio', 'dia', 'mes_solo', 'trimestre_solo'], TEXTO = [...TIEMPO, 'texto', 'factura', 'fecha'];
+const F = (v, c) => motor.formato(v, c.tipo, c.signo);
+const may = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const CORTO = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const corta = (v, c) => (c.tipo === 'mes' ? `${CORTO[+v.slice(5) - 1]} ${v.slice(2, 4)}` : c.tipo === 'mes_solo' ? CORTO[+v - 1] : c.tipo === 'trimestre' ? v.replace(/^20(\d\d)-(T\d)/, '$2 $1') : c.tipo === 'dia' ? `${+v.slice(8)} ${CORTO[+v.slice(5, 7) - 1]}` : F(v, c));
+const breve = (v, c) => { if (v == null) return ''; const a = Math.abs(v), s = v < 0 ? '−' : '', p = c.tipo === 'dinero' ? '$' : ''; return a >= 1e6 ? `${s}${p}${(a / 1e6).toFixed(1).replace('.', ',')} M` : a >= 1e4 ? `${s}${p}${Math.round(a / 1e3)} mil` : a >= 1e3 ? `${s}${p}${(a / 1e3).toFixed(1).replace('.', ',')} mil` : `${s}${p}${c.tipo === 'pct' || c.tipo === 'dias' ? a.toFixed(1).replace('.', ',').replace(',0', '') : Math.round(a)}${c.tipo === 'pct' ? ' %' : ''}`; };
+
+function barras(filas, et, val, c, { antes, extra } = {}) {
+  const v = filas.map((f) => f[val] ?? 0), lo = Math.min(0, ...v), hi = Math.max(0, ...v, ...(antes == null ? [] : filas.map((f) => f[antes] ?? 0))), an = hi - lo || 1, x = (n) => ((n - lo) / an) * 100;
+  return `<div class="barras">${filas.map((f, i) => `<div><span>${esc(may(et(f)))}</span><span class="r"><i class="${v[i] < 0 ? 'n' : ''}" style="left:${x(Math.min(0, v[i]))}%;width:${Math.abs(v[i]) / an * 100}%"></i>${antes == null || f[antes] == null ? '' : `<u style="left:${x(f[antes])}%"></u>`}</span><b>${esc(F(f[val], c))}${extra ? `<small>${esc(extra(f))}</small>` : ''}</b></div>`).join('')}</div>`;
+}
+function linea(filas, cols, series) {
+  const caja = $('grafico'), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); caja.append(svg);
+  const W = caja.clientWidth || 600, H = 280, iz = 62, de = 14, ar = 14, ab = 30, c = cols[series[0].i], n = filas.length;
+  const todos = series.flatMap((s) => filas.map((f) => f[s.i]).filter((v) => v != null)); let lo = Math.min(...todos), hi = Math.max(...todos);
+  if (c.tipo !== 'pct' && c.tipo !== 'dias') lo = Math.min(0, lo); const aire = (hi - lo || 1) * .06; hi += aire; if (lo) lo -= aire;
+  const bruto = (hi - lo) / 4, mag = 10 ** Math.floor(Math.log10(bruto)), paso = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= bruto);
+  const x = (i) => iz + (n < 2 ? .5 : i / (n - 1)) * (W - iz - de), y = (v) => ar + (1 - (v - lo) / (hi - lo)) * (H - ar - ab);
+  let g = ''; for (let v = Math.ceil(lo / paso) * paso; v <= hi; v += paso) g += `<line x1="${iz}" x2="${W - de}" y1="${y(v)}" y2="${y(v)}" stroke="#2b2e35"/><text x="${iz - 8}" y="${y(v) + 4}" text-anchor="end">${breve(v, c)}</text>`;
+  const cada = Math.ceil(n / Math.max(2, Math.floor((W - iz) / 68)));
+  filas.forEach((f, i) => { if (i % cada === 0) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 && n > 1 ? 'start' : i === n - 1 ? 'end' : 'middle'}">${esc(corta(f[0], cols[0]))}</text>`; });
+  for (const s of [...series].reverse()) g += `<path d="${filas.map((f, i) => (f[s.i] == null ? '' : `${i && filas[i - 1][s.i] != null ? 'L' : 'M'}${x(i).toFixed(1)} ${y(f[s.i]).toFixed(1)}`)).join('')}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round"/>${n <= 40 ? filas.map((f, i) => (f[s.i] == null ? '' : `<circle cx="${x(i)}" cy="${y(f[s.i])}" r="3" fill="${s.color}"/>`)).join('') : ''}`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('height', H); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', 'Evolución. Los valores están en la tabla.');
+  svg.innerHTML = `<g fill="#a2a7b1" font-size="13">${g}</g><line id="guia" y1="${ar}" y2="${H - ab}" stroke="#a2a7b1" opacity="0"/>`;
+  svg.onpointermove = (e) => {
+    const r = svg.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width * W - iz) / (W - iz - de) * (n - 1) || 0))), gu = svg.querySelector('#guia');
+    gu.setAttribute('x1', x(i)); gu.setAttribute('x2', x(i)); gu.setAttribute('opacity', .6);
+    globo(e, `<b>${esc(may(F(filas[i][0], cols[0])))}</b>${series.map((s) => `<br>${series.length > 1 ? `${esc(cols[s.i].nombre)}: ` : ''}${esc(F(filas[i][s.i], cols[s.i]))}`).join('')}`);
+  };
+  svg.onpointerleave = () => { $('globo').style.opacity = 0; svg.querySelector('#guia').setAttribute('opacity', 0); };
+}
+function globo(e, html) { const g = $('globo'); g.innerHTML = html; g.style.opacity = 1; g.style.transform = `translate(${Math.min(e.clientX + 14, innerWidth - g.offsetWidth - 8)}px,${Math.max(8, e.clientY - g.offsetHeight - 12)}px)`; }
+function calor(filas, cols) {
+  const [a, b] = TIEMPO.includes(cols[0].tipo) ? [1, 0] : [0, 1], unicos = (k) => [...new Set(filas.map((f) => f[k]))], Y = unicos(a), X = unicos(b);
+  if (TIEMPO.includes(cols[b].tipo)) X.sort();
+  const unAnio = new Set(X.map((x) => String(x).slice(0, 4))).size === 1, cx = (x) => (unAnio && cols[b].tipo === 'mes' ? CORTO[+x.slice(5) - 1] : corta(x, cols[b]));
+  if (X.length > 40 || Y.length > 40) return '';
+  const m = new Map(filas.map((f) => [`${f[a]}|${f[b]}`, f[2]])), v = filas.map((f) => f[2] ?? 0), hi = Math.max(...v), lo = Math.min(...v);
+  return `<div class="scroll"><table class="calor"><tr><th></th>${X.map((x) => `<th>${esc(cx(x))}</th>`).join('')}</tr>${Y.map((y) => `<tr><td class="i">${esc(corta(y, cols[a]))}</td>${X.map((x) => { const n = m.get(`${y}|${x}`); return `<td title="${esc(`${F(y, cols[a])}, ${F(x, cols[b])}: ${F(n, cols[2])}`)}" style="${n == null ? '' : `background:rgba(224,106,59,${(.06 + .62 * (n - lo) / (hi - lo || 1)).toFixed(2)})`}">${breve(n, cols[2]).replace(' mil', 'k').replace(/^(−?)\$/, '$1')}</td>`; }).join('')}</tr>`).join('')}</table></div><p class="nota">Más intenso es un valor más alto. En la cuadrícula, k son miles${cols[2].tipo === 'dinero' ? ' de dólares' : ''}.</p>`;
+}
+function tabla(filas, cols, todas) {
+  const n = todas ? Math.min(filas.length, 500) : Math.min(filas.length, 8), cel = (c) => (TEXTO.includes(c.tipo) ? ' class="i"' : '');
+  $('tabla').innerHTML = `<div class="scroll"><table><tr>${cols.map((c) => `<th${cel(c)}>${esc(may(c.nombre))}</th>`).join('')}</tr>${filas.slice(0, n).map((f) => `<tr>${f.map((v, i) => `<td${cel(cols[i])}>${esc(may(F(v, cols[i])))}</td>`).join('')}</tr>`).join('')}</table></div>${filas.length > n ? (todas ? `<p class="nota">Se muestran 500 de ${motor.formato(filas.length, 'entero')} filas.</p>` : `<button type="button" id="mas" style="margin-top:12px">Ver las ${motor.formato(filas.length, 'entero')} filas</button>`) : ''}`;
+  if ($('mas')) $('mas').onclick = () => tabla(filas, cols, true);
+}
+function graficar(p, cols, filas) {
+  const g = $('grafico'), d = p.dims.length; g.innerHTML = ''; $('tabla').innerHTML = '';
+  if (!filas.length) return;
+  if (p.quieto || p.contarFilas || p.catalogo || !d) {
+    if (p.quieto && !p.contarFilas) return tabla(filas, cols);
+    if (p.cmp) g.innerHTML = barras([[p.cmp[0].txt, filas[0][0]], [p.cmp[1].txt, filas[0][1]]], (f) => f[0], 1, cols[0]);
+    else if (p.parte) g.innerHTML = barras([[cols[0].nombre.replace('Parte de ', ''), filas[0][1]], ['Total', filas[0][2]]], (f) => f[0], 1, cols[1]);
+    return;
+  }
+  const t = TIEMPO.includes(cols[0].tipo);
+  if (d === 2) { if (!p.dentro && !p.cmp && p.med.length === 1) g.innerHTML = calor(filas, cols); return tabla(filas, cols); }
+  if (p.cmp) {
+    if (t && filas.length > 2) { g.innerHTML = `<p class="clave"><span><i></i>${esc(p.cmp[0].txt)}</span><span><i style="background:#8b919c"></i>${esc(p.cmp[1].txt)}</span></p>`; linea(filas, cols, [{ i: 1, color: '#ff8a5c' }, { i: 2, color: '#8b919c' }]); }
+    else g.innerHTML = `<p class="clave"><span><i></i>${esc(p.cmp[0].txt)}</span><span><u></u>${esc(p.cmp[1].txt)}</span></p>` + barras(filas.slice(0, 12), (f) => F(f[0], cols[0]), 1, cols[1], { antes: 2, extra: (f) => F(f[4] ?? f[3], cols[f[4] == null ? 3 : 4]) });
+  } else if (t && !p.orden && filas.length > 2) linea(filas, cols, [{ i: 1, color: '#ff8a5c' }]);
+  else g.innerHTML = barras(filas.slice(0, 12), (f) => F(f[0], cols[0]), p.parte ? 2 : 1, cols[p.parte ? 2 : 1]);
+  if (filas.length > 12 || cols.length > 2 || t) tabla(filas, cols);
+}
+const resaltar = (sql) => esc(sql).replace(/&#39;.*?&#39;|\b(SELECT|FROM|JOIN|LEFT|FULL|CROSS|ON|WHERE|AND|OR|GROUP BY|ORDER BY|HAVING|LIMIT|AS|SUM|COUNT|AVG|MAX|MIN|ROUND|DISTINCT|CASE|WHEN|THEN|ELSE|END|IN|NOT|DESC|ASC|WITH|OVER|PARTITION BY|ROW_NUMBER|COALESCE|NULLIF|BETWEEN|CAST|INTEGER|strftime|julianday)\b/g, (m, k) => (k ? `<b>${m}</b>` : `<i>${m}</i>`));
+
+function seguir(p) {
+  if (p.catalogo || p.quieto || p.contarFilas) return [];
+  const o = [], dims = p.dims.map((d) => d.id), fil = p.filtros.map((f) => f.dim), y = p.fechas.length === 1 && /^\d{4}$/.test(p.fechas[0].txt) ? +p.fechas[0].txt : null;
+  if (!p.cmp && !p.parte) o.push(y ? (y > 2024 ? `¿y en ${y - 1}?` : '¿y en 2025?') : p.fechas.length ? '' : '¿y en 2026?');
+  if (!p.cmp && !p.parte && !p.orden && !p.umbral && !p.porPeriodo && y > 2024) o.push(`compáralo con ${y - 1}`);
+  if (!fil.includes('ciudad') && !dims.includes('ciudad')) o.push(dims.length ? '¿y solo en Quito?' : '¿y por ciudad?');
+  if (!dims.includes('mes') && !p.cmp && !p.dentro) o.push('¿y por mes?');
+  if (p.med[0] === 'ventas') o.push('¿y la utilidad?');
+  return o.filter((q) => q && !motor.preguntar(q, p).error).slice(0, 4);
+}
+function pintar(v) {
+  actual = v; previo = v.r.plan || previo; editar(false);
+  $('previas').hidden = vistas.length < 2;
+  $('previas').innerHTML = '<span class="nota" style="margin:0;align-self:center">Anteriores</span>' + vistas.slice(-4).map((x) => `<button type="button" data-v="${vistas.indexOf(x)}"${x === v ? ' aria-current="true"' : ''}>${esc(x.q)}</button>`).join('');
+  const { r } = v;
+  if (r.error) {
+    $('respuesta').textContent = r.error; for (const k of ['entendido', 'grafico', 'tabla', 'notas']) $(k).innerHTML = '';
+    $('sql').textContent = '-- No se ejecutó ninguna consulta.'; $('pie').textContent = '';
+    $('sigue').innerHTML = `<p>Puedes probar con</p><div class="fila">${EJEMPLOS.slice(0, 3).map(boton).join('')}</div>`; return;
+  }
+  $('respuesta').textContent = motor.redactar(r.plan, r.cols, v.filas);
+  $('entendido').innerHTML = r.entendido.map(([a, b]) => `<span><span>${esc(a)}:</span> ${esc(b)}</span>`).join('');
+  $('notas').innerHTML = r.notas.map((n) => `<p>${esc(n)}</p>`).join('');
+  graficar(r.plan, r.cols, v.filas);
+  $('sql').innerHTML = resaltar(r.sql); $('pie').textContent = pie(v.filas.length, v.ms);
+  const s = seguir(r.plan); $('sigue').innerHTML = s.length ? `<p>Sigue la conversación</p><div class="fila">${s.map(boton).join('')}</div>` : '';
+}
+const pie = (n, ms) => `${motor.formato(n, 'entero')} ${n === 1 ? 'fila' : 'filas'} en ${ms < 1 ? 'menos de 1' : Math.round(ms)} ms. Se ejecutó en tu navegador.`;
+function preguntar(q) {
+  q = q.trim(); if (!q || !motor) return;
+  const r = motor.preguntar(q, previo), v = { q, r };
+  if (!r.error) { const t = performance.now(); v.filas = correr(r.sql).filas; v.ms = performance.now() - t; }
+  vistas.push(v); $('pregunta').value = q; pintar(v);
+}
+function editar(si) {
+  $('editor').hidden = !si; $('sql').hidden = si; $('editar').textContent = si ? 'Ejecutar' : 'Editar'; $('editar').classList.toggle('ac', si);
+  if (si) { $('editor').value = actual?.r.sql ?? 'SELECT * FROM cuentas LIMIT 10;'; $('editor').focus(); }
+}
+function ejecutar() {
+  const sql = $('editor').value.trim();
+  for (const k of ['entendido', 'grafico', 'tabla', 'notas', 'sigue']) $(k).innerHTML = '';
+  if (!/^(\s|--.*\n)*(select|with)\b/i.test(sql)) { $('respuesta').textContent = 'Solo se pueden ejecutar consultas SELECT o WITH.'; return; }
+  try {
+    const t = performance.now(), { columnas, filas } = correr(sql), ms = performance.now() - t;
+    $('respuesta').textContent = filas.length ? 'Resultado de tu consulta' : 'Tu consulta no devolvió filas.';
+    if (filas.length) tabla(filas, columnas.map((nombre, i) => ({ nombre, tipo: typeof filas.find((f) => f[i] != null)?.[i] === 'number' ? 'numero' : 'texto' })));
+    $('pie').textContent = pie(filas.length, ms);
+  } catch (e) { $('respuesta').textContent = `SQLite no pudo ejecutarla: ${e.message}`; }
+}
+$('f').onsubmit = (e) => { e.preventDefault(); preguntar($('pregunta').value); };
+$('editar').onclick = () => ($('editor').hidden ? editar(true) : ejecutar());
+$('copiar').onclick = async () => { const s = $('editor').hidden ? actual?.r.sql ?? '' : $('editor').value; try { await navigator.clipboard.writeText(s); $('copiar').textContent = 'Copiado'; } catch { $('copiar').textContent = 'No se pudo'; } setTimeout(() => ($('copiar').textContent = 'Copiar'), 1500); };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-q],[data-v]'); if (!b || !motor) return;
+  if (b.dataset.v) { const v = vistas[+b.dataset.v]; $('pregunta').value = v.q; pintar(v); } else { preguntar(b.dataset.q); if (b.closest('#temas')) $('f').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+});
+let ancho = innerWidth; addEventListener('resize', () => { if (innerWidth !== ancho && actual && !actual.r.error && $('editor').hidden) { ancho = innerWidth; graficar(actual.r.plan, actual.r.cols, actual.filas); } });
+
+(async () => {
+  try {
+    const [wasm, base] = await Promise.all([abrir(WASM), abrir(BASE)]);
+    const SQL = await initSqlJs({ wasmBinary: wasm });
+    db = new SQL.Database(base); db.run('PRAGMA query_only = ON');
+    motor = Motor.crear(MODELO, Motor.leerCatalogo((s) => correr(s).filas));
+    const LLAVES = /^(id|\w+_id)$/, orden = ['clientes', 'facturas', 'detalle', 'productos', 'vendedores', 'cobros'];
+    $('tablas').innerHTML = orden.map((t) => `<div><h3>${t}<span>${motor.formato(correr(`SELECT COUNT(*) FROM ${t}`).filas[0][0], 'entero')} filas</span></h3><p>${correr(`SELECT name FROM pragma_table_info('${t}')`).filas.map(([c]) => (LLAVES.test(c) ? `<em>${c}</em>` : c)).join(', ')}</p></div>`).join('');
+    $('ir').disabled = false; preguntar(EJEMPLOS[0]);
+  } catch (e) { console.error(e); $('respuesta').textContent = 'No se pudo abrir la base en este navegador. Actualízalo o prueba con otro.'; }
+})();
+}
+</script>
+</body>
+</html>

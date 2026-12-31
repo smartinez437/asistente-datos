@@ -1,0 +1,49 @@
+{
+  "corte": "2026-12-31",
+  "inicio": "2024-01-01",
+  "medidas": {
+    "ventas":     {"extremos": ["las mayores ventas", "las menores ventas"], "nombre": "Ventas", "tipo": "dinero", "base": "detalle", "suma": true, "sql": "SUM(d.total)", "palabras": ["venta", "ventas", "facturacion", "ingreso", "ingresos", "compras"], "verbos": ["vendi", "vendio", "vendimos", "vendieron", "vende", "venden", "vendemos", "vendo", "vendido", "vendidos", "vendida", "vendidas", "facture", "facturo", "facturamos", "facturado", "compro", "compra", "compran", "compraron", "comprado", "comprador", "compradores"]},
+    "utilidad":   {"extremos": ["la mayor utilidad", "la menor utilidad"], "nombre": "Utilidad", "tipo": "dinero", "base": "detalle", "suma": true, "sql": "SUM(d.total - d.costo)", "palabras": ["utilidad", "utilidades", "ganancia", "ganancias", "beneficio", "beneficios", "ganamos", "gane", "ganado", "gano", "ganan", "deja", "dejan"]},
+    "margen":     {"extremos": ["el mayor margen", "el menor margen"], "nombre": "Margen", "tipo": "pct", "base": "detalle", "sql": "100.0 * SUM(d.total - d.costo) / SUM(d.total)", "palabras": ["margen", "margenes", "margen de ganancia", "porcentaje de margen", "porcentaje de ganancia", "rentable", "rentables", "rentabilidad"]},
+    "costo":      {"extremos": ["el mayor costo", "el menor costo"], "nombre": "Costo", "tipo": "dinero", "base": "detalle", "suma": true, "sql": "SUM(d.costo)", "palabras": ["costo", "costos", "coste"]},
+    "unidades":   {"extremos": ["más unidades", "menos unidades"], "nombre": "Unidades", "tipo": "entero", "base": "detalle", "suma": true, "sql": "SUM(d.cantidad)", "palabras": ["unidad", "unidades", "volumen", "cantidad vendida"]},
+    "descuento":  {"extremos": ["más descuentos", "menos descuentos"], "nombre": "Descuentos", "tipo": "dinero", "base": "detalle", "suma": true, "sql": "SUM(d.descuento)", "palabras": ["descuento", "descuentos", "rebaja", "rebajas"]},
+    "tasa_descuento": {"extremos": ["el mayor descuento promedio", "el menor descuento promedio"], "nombre": "Descuento sobre precio de lista", "tipo": "pct", "base": "detalle", "sql": "100.0 * SUM(d.descuento) / SUM(d.total + d.descuento)", "palabras": ["porcentaje de descuento", "tasa de descuento", "descuento promedio"]},
+    "facturas":   {"extremos": ["más facturas", "menos facturas"], "nombre": "Facturas", "tipo": "entero", "base": "detalle", "sql": "COUNT(DISTINCT f.id)", "palabras": ["factura", "facturas", "pedido", "pedidos", "transacciones", "ordenes"]},
+    "clientes":   {"extremos": ["más clientes", "menos clientes"], "nombre": "Clientes que compraron", "tipo": "entero", "base": "detalle", "sql": "COUNT(DISTINCT f.cliente_id)", "palabras": ["clientes activos"]},
+    "ticket":     {"extremos": ["la mayor venta promedio", "la menor venta promedio"], "nombre": "Venta promedio por factura", "tipo": "dinero", "base": "detalle", "sql": "SUM(d.total) / COUNT(DISTINCT f.id)", "palabras": ["ticket", "ticket promedio", "ticket medio", "factura promedio", "promedio por factura"]},
+    "precio":     {"extremos": ["el mayor precio promedio", "el menor precio promedio"], "nombre": "Precio promedio por unidad", "tipo": "dinero", "base": "detalle", "sql": "SUM(d.total) / SUM(d.cantidad)", "palabras": ["precio", "precios", "precio promedio", "precio medio"]},
+    "saldo":      {"extremos": ["el mayor saldo por cobrar", "el menor saldo por cobrar"], "nombre": "Saldo por cobrar", "tipo": "dinero", "base": "cuentas", "suma": true, "sql": "SUM(f.saldo)", "palabras": ["saldo", "saldos", "saldo pendiente", "por cobrar", "cuentas por cobrar", "cartera", "deuda", "deudas", "debe", "deben", "adeudan", "pendiente", "pendientes", "deudor", "deudores"]},
+    "vencido":    {"extremos": ["la mayor cartera vencida", "la menor cartera vencida"], "nombre": "Cartera vencida", "tipo": "dinero", "base": "cuentas", "suma": true, "sql": "SUM(CASE WHEN f.vence < '2026-12-31' THEN f.saldo ELSE 0 END)", "palabras": ["cartera vencida", "saldo vencido", "vencido", "vencidos", "vencida", "vencidas", "facturas vencidas", "deuda vencida", "mora", "moroso", "morosos", "atrasado", "atrasados"]},
+    "por_vencer": {"extremos": ["la mayor cartera por vencer", "la menor cartera por vencer"], "nombre": "Cartera por vencer", "tipo": "dinero", "base": "cuentas", "suma": true, "sql": "SUM(CASE WHEN f.vence >= '2026-12-31' THEN f.saldo ELSE 0 END)", "palabras": ["por vencer", "cartera por vencer", "cartera vigente", "saldo por vencer"]},
+    "pct_vencido": {"extremos": ["la mayor parte vencida", "la menor parte vencida"], "nombre": "Parte vencida de la cartera", "tipo": "pct", "base": "cuentas", "sql": "100.0 * SUM(CASE WHEN f.vence < '2026-12-31' THEN f.saldo ELSE 0 END) / SUM(f.saldo)", "palabras": ["porcentaje de cartera vencida", "porcentaje vencido", "porcentaje de la cartera vencida", "morosidad", "tasa de mora", "indice de mora"]},
+    "cobrado":    {"extremos": ["lo más alto en cobros", "lo más bajo en cobros"], "nombre": "Cobrado", "tipo": "dinero", "base": "cuentas", "suma": true, "sql": "SUM(f.cobrado)", "palabras": ["cobrado", "cobramos", "cobre", "cobros", "recaudado", "recaudamos", "recaudacion", "pagado", "pagaron", "pagos"]},
+    "dias_cobro": {"extremos": ["el cobro más lento", "el cobro más rápido"], "nombre": "Días promedio de cobro", "tipo": "dias", "base": "cuentas", "sql": "AVG(f.dias_cobro)", "palabras": ["dias de cobro", "dias promedio de cobro", "dias de pago", "tiempo de cobro", "tiempo de pago", "plazo de pago", "tardan en pagar", "tarda en pagar", "demoran en pagar", "demora en pagar", "tardamos en cobrar", "demoramos en cobrar", "se demoran en pagar", "paga mas tarde", "pagan mas tarde"]}
+  },
+  "dimensiones": {
+    "cliente":   {"nombre": "Cliente", "sql": "c.nombre", "une": "c", "tabla": "clientes", "palabras": ["cliente", "clientes", "comprador", "compradores"]},
+    "tipo":      {"nombre": "Tipo de cliente", "sql": "c.tipo", "une": "c", "hijo": "cliente", "palabras": ["tipo de cliente", "tipos de cliente", "tipo de clientes", "tipos de clientes", "tipo de negocio", "tipo", "tipos", "segmento", "segmentos"]},
+    "ciudad":    {"nombre": "Ciudad", "sql": "c.ciudad", "une": "c", "palabras": ["ciudad", "ciudades", "plaza", "plazas"]},
+    "region":    {"nombre": "Región", "sql": "c.region", "une": "c", "hijo": "ciudad", "palabras": ["region", "regiones", "zona", "zonas"]},
+    "vendedor":  {"nombre": "Vendedor", "sql": "v.nombre", "une": "v", "tabla": "vendedores", "palabras": ["vendedor", "vendedores", "vendedora", "vendedoras", "asesor", "asesores", "asesor comercial"]},
+    "producto":  {"nombre": "Producto", "sql": "p.nombre", "une": "p", "tabla": "productos", "palabras": ["producto", "productos", "articulo", "articulos", "item", "items"]},
+    "categoria": {"nombre": "Categoría", "sql": "p.categoria", "une": "p", "hijo": "producto", "palabras": ["categoria", "categorias", "linea", "lineas", "rubro", "rubros", "tipo de producto", "tipos de producto"]},
+    "canal":     {"nombre": "Canal", "sql": "f.canal", "palabras": ["canal", "canales", "canal de venta", "canales de venta", "medio de venta"]},
+    "factura":   {"nombre": "Factura", "sql": "f.id", "palabras": []},
+    "antiguedad": {"nombre": "Antigüedad del saldo", "base": "cuentas", "orden": "MIN(f.vence) DESC", "palabras": ["antiguedad", "dias de atraso", "dias de vencido", "dias vencidos", "tramo", "tramos", "tramo de mora", "edad de la cartera", "vencimiento"],
+      "sql": "CASE WHEN f.vence >= '2026-12-31' THEN 'Por vencer'\n       WHEN julianday('2026-12-31') - julianday(f.vence) <= 30 THEN '1 a 30 días'\n       WHEN julianday('2026-12-31') - julianday(f.vence) <= 60 THEN '31 a 60 días'\n       WHEN julianday('2026-12-31') - julianday(f.vence) <= 90 THEN '61 a 90 días'\n       ELSE 'Más de 90 días' END"},
+    "anio":      {"nombre": "Año", "tiempo": true, "sql": "strftime('%Y', f.fecha)", "palabras": ["ano", "anos", "anual", "anuales", "anualmente", "ano a ano"]},
+    "trimestre": {"nombre": "Trimestre", "tiempo": true, "sql": "strftime('%Y', f.fecha) || '-T' || ((CAST(strftime('%m', f.fecha) AS INTEGER) + 2) / 3)", "sql_sin_anio": "'T' || ((CAST(strftime('%m', f.fecha) AS INTEGER) + 2) / 3)", "palabras": ["trimestre", "trimestres", "trimestral", "trimestrales"]},
+    "mes":       {"nombre": "Mes", "tiempo": true, "sql": "strftime('%Y-%m', f.fecha)", "sql_sin_anio": "strftime('%m', f.fecha)", "palabras": ["mes", "meses", "mensual", "mensuales", "mensualmente", "mes a mes", "evolucion", "tendencia", "historico", "historia", "evolucionaron", "evoluciono", "comportamiento"]},
+    "dia":       {"nombre": "Día", "tiempo": true, "sql": "f.fecha", "palabras": ["dia", "dias", "diario", "diaria", "diarios", "diarias", "fecha", "fechas"]},
+    "dia_semana": {"nombre": "Día de la semana", "orden": "MIN((CAST(strftime('%w', f.fecha) AS INTEGER) + 6) % 7)", "palabras": ["dia de la semana", "dias de la semana"],
+      "sql": "CASE strftime('%w', f.fecha) WHEN '1' THEN 'Lunes' WHEN '2' THEN 'Martes' WHEN '3' THEN 'Miércoles'\n       WHEN '4' THEN 'Jueves' WHEN '5' THEN 'Viernes' WHEN '6' THEN 'Sábado' ELSE 'Domingo' END"}
+  },
+  "valores": {
+    "Visita": ["visita", "visitas", "presencial"],
+    "Teléfono": ["telefono", "telefonica", "telefonicas", "llamada", "llamadas"],
+    "Web": ["web", "en linea", "internet", "online", "pagina web", "sitio web"],
+    "Tienda": ["tienda", "tiendas", "tiendas de barrio", "tienda de barrio"],
+    "Hotel": ["hotel", "hoteles"]
+  }
+}
